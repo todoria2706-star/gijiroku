@@ -306,6 +306,46 @@
     .kind { background: none !important; padding: 0; }
   }
 
+  /* ---------- ファイル置き場 ---------- */
+  .tabs button .lk { width: 11px; height: 12px; margin-right: 2px; vertical-align: -1px; }
+  @media (max-width: 370px) { .tabs { gap: 2px; } .tabs button { font-size: 13.5px; } .tabs button .lk { display: none; } }
+  form input[type=password] {
+    width: 100%; font: inherit; font-size: 16px; padding: 9px 12px; -webkit-appearance: none; appearance: none; color: var(--ink);
+    border: 1px solid #CBD4DB; border-radius: 12px; background: #fff; min-height: 44px;
+  }
+  label.btn.primary, a.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  a.btn { display: inline-block; text-decoration: none; }
+  .vault { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 30px 20px 24px; text-align: center; }
+  .vault .lockart { display: block; width: 56px; height: 63px; margin: 0 auto 8px; }
+  .vault .vt { font-family: var(--round); font-weight: 700; font-size: 21px; margin: 0 0 4px; }
+  .vault .vp { color: var(--muted); font-size: 14px; line-height: 1.75; margin: 0 0 16px; }
+  .vmsg { max-width: 380px; margin: 0 auto 14px; text-align: left; font-size: 13.5px; line-height: 1.6; background: var(--sun-soft); border-radius: 12px; padding: 8px 12px; }
+  .vform { max-width: 380px; margin: 0 auto; text-align: left; }
+  .vform label[for] { margin-top: 0; }
+  .vrow { display: flex; gap: 8px; }
+  .vrow input { flex: 1; min-width: 0; }
+  .vrow .primary { flex: none; padding-left: 22px; padding-right: 22px; }
+  form label.vshow { display: flex; align-items: center; gap: 7px; font-weight: 400; font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+  .vshow input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+  .vcenter { justify-content: center; margin: 16px 0 0; }
+  .vup { font-size: 13.5px; font-weight: 600; line-height: 1.5; background: var(--sun-soft); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; overflow-wrap: anywhere; }
+  .ficon {
+    position: relative; justify-self: center; width: 42px; height: 52px; border-radius: 7px 15px 7px 7px;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px;
+    font-family: var(--round); font-weight: 700; font-size: 11px; line-height: 1; color: var(--ink); background: var(--tint);
+  }
+  .ficon::after { content: ""; position: absolute; right: 0; top: 0; width: 15px; height: 15px; border-radius: 0 0 0 5px; background: linear-gradient(225deg, #fff 50%, rgba(34,56,74,.16) 50%); }
+  .ficon.t-pdf { background: #FBDCD3; }
+  .ficon.t-img { background: #DCEFDF; }
+  .ficon.t-doc { background: #DAE6F6; }
+  .ficon.t-xls { background: #D9F0E4; }
+  .ficon.t-ppt { background: #FBE6CF; }
+  .ficon.t-mov { background: #E8E0F4; }
+  .ficon.lg { width: 50px; height: 62px; font-size: 12px; padding-bottom: 9px; flex: none; }
+  .fcard .title { font-size: 16px; word-break: break-all; }
+  .vimg { display: block; max-width: 100%; max-height: 60vh; margin: 14px auto 4px; border-radius: 12px; border: 1px solid var(--line); }
+  .vacts { margin: 14px 0 4px; }
+  .vacts .btn { padding-left: 22px; padding-right: 22px; }
   .totop {
     position: fixed; right: 14px; bottom: 20px; z-index: 6; width: 46px; height: 46px; padding: 0;
     border: 0; border-radius: 50%; background: var(--sun); color: var(--ink); font-size: 19px; font-weight: 700;
@@ -335,6 +375,7 @@
       <button data-tab="min" class="on">議事録</button>
       <button data-tab="tr">研修資料</button>
       <button data-tab="ab">虐待防止</button>
+      <button data-tab="fv"><svg class="lk" viewBox="0 0 11 12" aria-hidden="true"><path d="M3 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="5" width="9" height="6.5" rx="2" fill="currentColor"/></svg>ファイル</button>
     </nav>
     <div class="search">
       <input id="q" type="search" placeholder="お客様の名前やことばで検索" autocomplete="off" enterkeyhint="search" aria-label="検索">
@@ -416,6 +457,7 @@ function load(after) {
     state.staffSet = b.staff || [];
     state.nextSet = b.next || null;
     state.staffLink = b.staffLink || '';
+    state.fvSet = !!b.fvSet;
     state.loaded = true;
     if (after) after(); else render();
   }).catch(function (m) {
@@ -751,6 +793,11 @@ function snippet(it, ts) {
 /* ---------- 画面 ---------- */
 function render() {
   if (!state.loaded) return;
+  if (state.tab === 'fv') {
+    if (state.view === 'detail') return renderFvFile();
+    if (state.view === 'pass') return renderFvPass();
+    return renderFv();
+  }
   if (state.tab === 'tr' || state.tab === 'ab') {
     if (state.view === 'detail') return renderTrDetail();
     if (state.view === 'edit') return renderTrEdit();
@@ -767,11 +814,11 @@ function render() {
 /* ---------- 議事録／研修資料の切り替え ---------- */
 var $tabs = document.getElementById('tabs');
 function setTab(tab, silent) {
-  state.tab = (tab === 'tr' || tab === 'ab') ? tab : 'min';
+  state.tab = (tab === 'tr' || tab === 'ab' || tab === 'fv') ? tab : 'min';
   Array.prototype.forEach.call($tabs.querySelectorAll('button'), function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === state.tab);
   });
-  $q.placeholder = state.tab === 'tr' ? '研修の名前や講師、ことばで検索' : state.tab === 'ab' ? '研修の名前やことばで検索' : 'お客様の名前やことばで検索';
+  $q.placeholder = state.tab === 'tr' ? '研修の名前や講師、ことばで検索' : state.tab === 'ab' ? '研修の名前やことばで検索' : state.tab === 'fv' ? 'ファイルの名前で検索' : 'お客様の名前やことばで検索';
   if (silent) return;
   state.view = 'list'; state.id = null; state.depth = 0;
   if (HIST) { try { HIST.replace({ tab: state.tab, view: 'list', id: null, depth: 0 }, { k: KEY }); } catch (e) {} }
@@ -1015,8 +1062,8 @@ function ftype(f) {
   if (/^image\//.test(m) || /\.(png|jpe?g|gif|webp|heic|heif)$/.test(n)) return '画像';
   if (/pdf/.test(m) || /\.pdf$/.test(n)) return 'PDF';
   if (/presentation|powerpoint/.test(m) || /\.pptx?$/.test(n)) return 'PowerPoint';
-  if (/word|document/.test(m) || /\.docx?$/.test(n)) return 'Word';
   if (/sheet|excel/.test(m) || /\.xlsx?$/.test(n)) return 'Excel';
+  if (/word|document/.test(m) || /\.docx?$/.test(n)) return 'Word';
   if (/^video\//.test(m)) return '動画';
   return 'ファイル';
 }
@@ -1519,13 +1566,261 @@ function renderRecords() {
   });
 }
 
+/* ---------- ファイル置き場（パスワード付き） ---------- */
+var FV_KEY = 'minutes_fv';
+var FV_MAX = 25 * 1024 * 1024;
+var FV_LOCKED = 'もう一度パスワードを入れてください。';
+state.fvSet = false; state.fvToken = ''; state.fvFiles = null; state.fvMsg = ''; state.fvCache = {};
+try { state.fvToken = sessionStorage.getItem(FV_KEY) || ''; } catch (e) {}
+
+function fvSetToken(t) {
+  state.fvToken = t || '';
+  try { if (t) sessionStorage.setItem(FV_KEY, t); else sessionStorage.removeItem(FV_KEY); } catch (e) {}
+  if (!t) {
+    state.fvFiles = null;
+    Object.keys(state.fvCache).forEach(function (id) { try { URL.revokeObjectURL(state.fvCache[id].url); } catch (e) {} });
+    state.fvCache = {};
+  }
+}
+function fvCall(fn, args) {
+  return call(fn, [state.fvToken].concat(args || [])).catch(function (m) {
+    if (String(m).indexOf(FV_LOCKED) >= 0 && state.fvToken) {
+      fvSetToken('');
+      state.fvMsg = '時間がたったので鍵がかかりました。もう一度パスワードを入れてください。';
+      if (state.tab === 'fv') { state.view = 'list'; state.id = null; render(); }
+    }
+    throw m;
+  });
+}
+function fmtSize(n) {
+  n = +n || 0;
+  if (n < 1024) return n + 'B';
+  if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + 'KB';
+  return (Math.round(n / 1024 / 102.4) / 10) + 'MB';
+}
+function ficon(f, extra) {
+  var t = ftype(f);
+  var cls = { 'PDF': 'pdf', '画像': 'img', 'Word': 'doc', 'Excel': 'xls', 'PowerPoint': 'ppt', '動画': 'mov' }[t] || 'etc';
+  var label = { 'PowerPoint': 'PPT', '動画': '動画', 'ファイル': 'ファイル' }[t] || t;
+  return '<span class="ficon t-' + cls + (extra ? ' ' + extra : '') + '" aria-hidden="true">' + esc(label) + '</span>';
+}
+function lockArt() {
+  return '<svg class="lockart" viewBox="0 0 64 72" aria-hidden="true">' +
+    '<path d="M18 32V22a14 14 0 0 1 28 0v10" fill="none" stroke="#22384A" stroke-width="6" stroke-linecap="round"/>' +
+    '<rect x="6" y="30" width="52" height="38" rx="12" fill="#FFDA1A"/>' +
+    '<circle cx="32" cy="46" r="5.5" fill="#22384A"/><path d="M29.5 48h5l1.5 10h-8z" fill="#22384A"/></svg>';
+}
+function fvCur() {
+  var f = null;
+  (state.fvFiles || []).forEach(function (x) { if (x.id === state.id) f = x; });
+  return f;
+}
+function b64ToBlob(b64, mime) {
+  var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+  for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type: mime || 'application/octet-stream' });
+}
+
+function renderFv() {
+  state.view = 'list';
+  if (!state.fvSet) {
+    $view.innerHTML = '<section class="vault">' + lockArt() + '<h2 class="vt">ファイル置き場</h2>' +
+      (IS_ADMIN ? '<p class="vp">パスワードを決めると使えるようになります。<br>パスワードを知っている人だけが、ファイルを見たり入れたりできます。</p>' +
+        '<div class="toolbar vcenter"><button class="primary" id="fvSetBtn">パスワードを決める</button></div>'
+        : '<p class="vp">まだ準備中です。管理者がパスワードを決めると使えるようになります。</p>') + '</section>';
+    var sb = document.getElementById('fvSetBtn');
+    if (sb) sb.onclick = function () { go('pass', null); };
+    return;
+  }
+  if (!state.fvToken) return renderFvLock();
+  if (state.fvFiles === null) { $view.innerHTML = SKEL; return loadFv(); }
+  var ts = terms();
+  var list = state.fvFiles.filter(function (f) {
+    var n = norm(f.name);
+    return ts.every(function (t) { return n.indexOf(norm(t)) >= 0; });
+  });
+  var h = '<div class="toolbar"><label class="btn primary filebtn">＋ ファイルを入れる<input type="file" id="fvfile" multiple></label>' +
+    '<span class="grow"></span><button id="fvLock">鍵をかける</button></div>' +
+    '<div class="vup" id="fvup" hidden></div>' +
+    '<p class="hint" style="margin:0 4px 10px">ここのファイルは、共有していないGoogleドライブのフォルダに保存しています。パスワードを知っている人だけが見られます。' +
+    (IS_ADMIN ? '' : '削除は管理者に頼んでください。') + '</p>';
+  h += '<div class="toolbar"><span class="count">' +
+    (ts.length ? '「' + esc(ts.join(' ')) + '」の検索結果 ' + list.length + '件' : '全' + list.length + '件') + '</span>' +
+    (IS_ADMIN ? '<span class="grow"></span><button class="linkish" id="fvSetBtn">パスワードを変える</button>' : '') + '</div>';
+  if (!state.fvFiles.length) h += '<p class="empty">まだファイルがありません。<br>「＋ ファイルを入れる」から入れられます。</p>';
+  else if (!list.length) h += '<p class="empty">見つかりませんでした。</p>';
+  h += list.map(function (f) {
+    return '<button class="card fcard" data-id="' + esc(f.id) + '">' + ficon(f) +
+      '<span class="cb"><span class="title">' + highlightHtml(esc(f.name), ts) + '</span>' +
+      '<span class="sub">' + esc(jpDate(f.at)) + ZSP + esc(fmtSize(f.size)) + '</span></span>' +
+      '<span class="chev" aria-hidden="true">›</span></button>';
+  }).join('');
+  $view.innerHTML = h;
+  Array.prototype.forEach.call($view.querySelectorAll('.card'), function (c) {
+    c.onclick = function () { go('detail', c.getAttribute('data-id')); };
+  });
+  document.getElementById('fvLock').onclick = function () { fvSetToken(''); state.fvMsg = ''; render(); toast('鍵をかけました'); };
+  var sb2 = document.getElementById('fvSetBtn');
+  if (sb2) sb2.onclick = function () { go('pass', null); };
+  document.getElementById('fvfile').onchange = function (e) {
+    var fs = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    var big = fs.filter(function (x) { return x.size > FV_MAX; });
+    fs = fs.filter(function (x) { return x.size <= FV_MAX; });
+    if (big.length) toast('25MBを超えるファイルは入れられません：' + big.map(function (x) { return x.name; }).join('、'));
+    if (!fs.length) return;
+    var $up = document.getElementById('fvup'), i = 0, done = 0;
+    $up.hidden = false;
+    function next() {
+      if (i >= fs.length) return Promise.resolve();
+      var file = fs[i];
+      $up.textContent = 'ファイルを入れています ' + (i + 1) + '/' + fs.length + '…　' + file.name;
+      return readB64(file).then(function (b64) {
+        return fvCall('apiFvUpload', [{ name: file.name, mime: file.type, data: b64 }]);
+      }).then(function (info) { if (state.fvFiles) state.fvFiles.unshift(info); done++; i++; return next(); });
+    }
+    next().then(function () {
+      toast(done + '件入れました');
+      if (state.tab === 'fv' && state.view === 'list') render();
+    }).catch(function (m) {
+      if (state.tab === 'fv' && state.view === 'list' && state.fvToken) render();
+      toast('入れられませんでした：' + m + (done ? '（' + done + '件は入れました）' : ''));
+    });
+  };
+}
+
+function loadFv() {
+  fvCall('apiFvList').then(function (list) {
+    state.fvFiles = list || [];
+    if (state.tab === 'fv') render();
+  }).catch(function (m) {
+    if (!state.fvToken || state.tab !== 'fv') return;
+    $view.innerHTML = '<p class="err"></p><div class="toolbar"><button id="retry">もう一度読み込む</button></div>';
+    $view.firstChild.textContent = '読み込めませんでした：' + m;
+    document.getElementById('retry').onclick = function () { $view.innerHTML = SKEL; loadFv(); };
+  });
+}
+
+function renderFvLock() {
+  var h = '<section class="vault">' + lockArt() + '<h2 class="vt">ファイル置き場</h2>' +
+    '<p class="vp">パスワードを知っている人だけが開けます。</p>' +
+    (state.fvMsg ? '<p class="vmsg">' + esc(state.fvMsg) + '</p>' : '') +
+    '<form id="fvf" class="vform" autocomplete="off">' +
+    '<label for="fvpw">パスワード</label><div class="vrow">' +
+    '<input type="password" id="fvpw" autocomplete="current-password" enterkeyhint="go">' +
+    '<button type="submit" class="primary" id="fvgo">開く</button></div>' +
+    '<label class="vshow"><input type="checkbox" id="fvshow">パスワードを表示する</label>' +
+    '<div class="err" id="fverr"></div></form>' +
+    (IS_ADMIN ? '<div class="toolbar vcenter"><button class="linkish" id="fvSetBtn">パスワードを変える</button></div>' : '') +
+    '</section>';
+  $view.innerHTML = h;
+  state.fvMsg = '';
+  var f = document.getElementById('fvf'), pw = document.getElementById('fvpw'), $err = document.getElementById('fverr');
+  document.getElementById('fvshow').onchange = function (e) { pw.type = e.target.checked ? 'text' : 'password'; };
+  var sb = document.getElementById('fvSetBtn');
+  if (sb) sb.onclick = function () { go('pass', null); };
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    if (!pw.value) { $err.textContent = 'パスワードを入れてください。'; pw.focus(); return; }
+    var btn = document.getElementById('fvgo');
+    btn.disabled = true; btn.textContent = '確認中…'; $err.textContent = '';
+    call('apiFvUnlock', [pw.value]).then(function (t) {
+      fvSetToken(t); state.fvFiles = null;
+      if (state.tab === 'fv') render();
+    }).catch(function (m) {
+      btn.disabled = false; btn.textContent = '開く';
+      $err.textContent = m; pw.select();
+    });
+  };
+}
+
+function renderFvFile() {
+  var f = fvCur();
+  if (!f) { state.view = 'list'; return renderFv(); }
+  var c = state.fvCache[f.id], isImg = ftype(f) === '画像';
+  var h = '<div class="toolbar"><button class="ghost" id="back">‹ 一覧へ</button><span class="grow"></span>' +
+    (IS_ADMIN ? '<button class="danger" id="delBtn">削除</button>' : '') + '</div>';
+  h += '<article class="doc"><div class="dochead"><div class="dh-row">' + ficon(f, 'lg') +
+    '<div class="dh-meta"><div class="dh-no">' + esc(ftype(f)) + ZSP + esc(fmtSize(f.size)) + '</div>' +
+    '<div class="dh-date">入れた日　' + esc(jpDate(f.at)) + '</div></div></div>' +
+    '<h2 class="dtitle">' + esc(f.name) + '</h2></div>';
+  if (!c) {
+    h += '<p class="empty" id="fvload">読み込み中…</p>';
+  } else {
+    if (isImg) h += '<img class="vimg" alt="" src="' + esc(c.url) + '">';
+    h += '<div class="toolbar vacts"><a class="btn primary" href="' + esc(c.url) + '" target="_blank" rel="noopener">開く</a>' +
+      '<a class="btn" href="' + esc(c.url) + '" download="' + esc(f.name) + '">保存する</a></div>' +
+      '<p class="hint">「開く」で見られないときは「保存する」を押してください。</p>';
+  }
+  h += '</article>';
+  $view.innerHTML = h;
+  document.getElementById('back').onclick = goBack;
+  var del = document.getElementById('delBtn');
+  if (del) del.onclick = function () {
+    if (!del.classList.contains('sure')) {
+      del.classList.add('sure'); del.textContent = 'もう一度押すと削除';
+      setTimeout(function () { if (del.isConnected) { del.classList.remove('sure'); del.textContent = '削除'; } }, 4000);
+      return;
+    }
+    del.disabled = true;
+    fvCall('apiFvDelete', [f.id]).then(function () {
+      state.fvFiles = (state.fvFiles || []).filter(function (x) { return x.id !== f.id; });
+      if (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} delete state.fvCache[f.id]; }
+      toast('削除しました');
+      goBack();
+    }).catch(function (m) { del.disabled = false; toast('削除できませんでした：' + m); });
+  };
+  if (!c) {
+    fvCall('apiFvGet', [f.id]).then(function (d) {
+      state.fvCache[f.id] = { url: URL.createObjectURL(b64ToBlob(d.data, d.mime)) };
+      if (state.tab === 'fv' && state.view === 'detail' && state.id === f.id) render();
+    }).catch(function (m) {
+      var el = document.getElementById('fvload');
+      if (el) { el.className = 'err'; el.textContent = '開けませんでした：' + m; }
+    });
+  }
+}
+
+function renderFvPass() {
+  if (!IS_ADMIN) { state.view = 'list'; return renderFv(); }
+  var h = '<div class="toolbar"><button class="ghost" id="cancel">‹ もどる</button><span class="grow"></span></div>' +
+    '<form id="pf" class="doc" autocomplete="off"><div class="ftitle">ファイル置き場のパスワード</div>' +
+    '<p class="hint">6文字以上で決めてください。英字と数字をまぜると安全です。<br>パスワードを知っている人は、ファイルを見る・入れることができます（削除は管理者用リンクだけ）。' +
+    (state.fvSet ? '<br>変えると、開いている人も新しいパスワードを入れ直すことになります。' : '') + '</p>' +
+    '<label for="p1">新しいパスワード</label><input type="password" id="p1" autocomplete="new-password">' +
+    '<label for="p2">もう一度（確認）</label><input type="password" id="p2" autocomplete="new-password">' +
+    '<label class="vshow"><input type="checkbox" id="pshow">パスワードを表示する</label>' +
+    '<div class="err" id="pferr"></div>' +
+    '<div class="toolbar" style="margin-top:14px"><button type="submit" class="primary" id="psave">' + (state.fvSet ? '変える' : '決める') + '</button></div></form>';
+  $view.innerHTML = h;
+  var f = document.getElementById('pf'), p1 = document.getElementById('p1'), p2 = document.getElementById('p2'), $err = document.getElementById('pferr');
+  document.getElementById('cancel').onclick = goBack;
+  document.getElementById('pshow').onchange = function (e) { p1.type = p2.type = e.target.checked ? 'text' : 'password'; };
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    if (p1.value.length < 6) { $err.textContent = 'パスワードは6文字以上にしてください。'; p1.focus(); return; }
+    if (p1.value !== p2.value) { $err.textContent = '2つのパスワードが同じになっていません。'; p2.focus(); return; }
+    var btn = document.getElementById('psave'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = '保存中…'; $err.textContent = '';
+    call('apiFvSetPass', [p1.value]).then(function () {
+      var first = !state.fvSet;
+      state.fvSet = true; fvSetToken('');
+      toast(first ? 'パスワードを決めました' : 'パスワードを変えました');
+      goBack();
+    }).catch(function (m) {
+      btn.disabled = false; btn.textContent = label;
+      $err.textContent = '保存できませんでした：' + m;
+    });
+  };
+}
+
 /* ---------- 検索欄 ---------- */
 var qTimer = null;
 $q.addEventListener('input', function () {
   $qclear.hidden = !$q.value;
   clearTimeout(qTimer);
   qTimer = setTimeout(function () {
-    if (!state.loaded || state.view === 'edit') return;
+    if (!state.loaded || state.view === 'edit' || state.view === 'pass') return;
     if (state.view === 'detail' && !$q.value) { render(); return; }
     state.view = 'list'; render();
   }, 200);
@@ -1533,7 +1828,7 @@ $q.addEventListener('input', function () {
 $q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { $q.blur(); } });
 $qclear.onclick = function () {
   $q.value = ''; $qclear.hidden = true;
-  if (state.loaded && state.view !== 'edit') { state.view = 'list'; render(); }
+  if (state.loaded && state.view !== 'edit' && state.view !== 'pass') { state.view = 'list'; render(); }
 };
 
 /* ---------- いちばん上へ ---------- */
