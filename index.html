@@ -334,6 +334,7 @@
     <nav class="tabs" id="tabs">
       <button data-tab="min" class="on">議事録</button>
       <button data-tab="tr">研修資料</button>
+      <button data-tab="ab">虐待防止</button>
     </nav>
     <div class="search">
       <input id="q" type="search" placeholder="お客様の名前やことばで検索" autocomplete="off" enterkeyhint="search" aria-label="検索">
@@ -750,7 +751,7 @@ function snippet(it, ts) {
 /* ---------- 画面 ---------- */
 function render() {
   if (!state.loaded) return;
-  if (state.tab === 'tr') {
+  if (state.tab === 'tr' || state.tab === 'ab') {
     if (state.view === 'detail') return renderTrDetail();
     if (state.view === 'edit') return renderTrEdit();
     if (state.view === 'records') return renderRecords();
@@ -766,11 +767,11 @@ function render() {
 /* ---------- 議事録／研修資料の切り替え ---------- */
 var $tabs = document.getElementById('tabs');
 function setTab(tab, silent) {
-  state.tab = tab === 'tr' ? 'tr' : 'min';
+  state.tab = (tab === 'tr' || tab === 'ab') ? tab : 'min';
   Array.prototype.forEach.call($tabs.querySelectorAll('button'), function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === state.tab);
   });
-  $q.placeholder = state.tab === 'tr' ? '研修の名前や講師、ことばで検索' : 'お客様の名前やことばで検索';
+  $q.placeholder = state.tab === 'tr' ? '研修の名前や講師、ことばで検索' : state.tab === 'ab' ? '研修の名前やことばで検索' : 'お客様の名前やことばで検索';
   if (silent) return;
   state.view = 'list'; state.id = null; state.depth = 0;
   if (HIST) { try { HIST.replace({ tab: state.tab, view: 'list', id: null, depth: 0 }, { k: KEY }); } catch (e) {} }
@@ -989,6 +990,11 @@ function setIcon(file) {
 }
 
 /* ---------- 研修資料 ---------- */
+function isAb(it) { return !!it && it.kind === '虐待防止'; }
+function trInTab() {
+  var ab = state.tab === 'ab';
+  return state.tr.filter(function (it) { return isAb(it) === ab; });
+}
 function trCurrent() {
   for (var i = 0; i < state.tr.length; i++) if (state.tr[i].id === state.id) return state.tr[i];
   return null;
@@ -1020,17 +1026,20 @@ function driveThumb(id) { return 'https://drive.google.com/thumbnail?id=' + enco
 function renderTrList() {
   state.view = 'list';
   var ts = terms();
-  var list = state.tr.filter(function (it) { return trMatches(it, ts); });
+  var AB = state.tab === 'ab', mine = trInTab();
+  var list = mine.filter(function (it) { return trMatches(it, ts); });
   var h = '';
-  if (IS_ADMIN) h += '<div class="toolbar"><button class="primary" id="addTr">＋ 研修資料を追加</button><span class="grow"></span><button id="recBtn">研修の記録を出す</button></div>';
+  if (IS_ADMIN) h += '<div class="toolbar"><button class="primary" id="addTr">＋ ' + (AB ? '虐待防止の記録を追加' : '研修資料を追加') + '</button><span class="grow"></span><button id="recBtn">研修の記録を出す</button></div>';
+  if (AB && !ts.length) h += '<p class="hint" style="margin:0 4px 10px">虐待防止・身体拘束防止の研修の実施報告書をまとめています。</p>';
   if (state.trErr) {
     h += '<p class="err"></p>';
   }
   h += '<div class="toolbar"><span class="count">' +
     (ts.length ? '「' + esc(ts.join(' ')) + '」の検索結果 ' + list.length + '件' : '全' + list.length + '件') + '</span></div>';
-  if (!state.tr.length && !state.trErr) {
-    h += '<p class="empty">まだ研修資料がありません。' + (IS_ADMIN ? '<br>「＋ 研修資料を追加」から、PDFや資料の写真を登録できます。' : '') + '</p>';
-  } else if (state.tr.length && !list.length) {
+  if (!mine.length && !state.trErr) {
+    h += AB ? '<p class="empty">まだ虐待防止の記録がありません。' + (IS_ADMIN ? '<br>「＋ 虐待防止の記録を追加」から登録できます。' : '') + '</p>'
+      : '<p class="empty">まだ研修資料がありません。' + (IS_ADMIN ? '<br>「＋ 研修資料を追加」から、PDFや資料の写真を登録できます。' : '') + '</p>';
+  } else if (mine.length && !list.length) {
     h += '<p class="empty">見つかりませんでした。</p>';
   }
   h += groupByYear(list, function (it) {
@@ -1068,6 +1077,7 @@ function renderTrDetail() {
   if (!it) { state.view = 'list'; return renderTrList(); }
   var ts = terms();
   var h = '<div class="toolbar"><button class="ghost" id="back">‹ 一覧へ</button><span class="grow"></span>' +
+    '<button id="printBtn">印刷</button>' +
     (IS_ADMIN ? '<button id="editBtn">編集</button><button class="danger" id="delBtn">削除</button>' : '') + '</div>';
   h += '<article class="doc"><div class="dochead"><div class="dh-row">' + house(it.date, 'lg tr') +
     '<div class="dh-meta">' + (it.date ? '<div class="dh-no">' + esc(jpDate(it.date)) + '</div>' : '') +
@@ -1079,15 +1089,16 @@ function renderTrDetail() {
       '<p class="hint">タップするとGoogleドライブの画面で開きます。</p>';
   }
   if (it.link && /^https:\/\//.test(it.link)) {
-    h += '<a class="linkbtn" href="' + esc(it.link) + '" target="_blank" rel="noopener">関連リンクを開く ›</a>';
+    h += '<a class="linkbtn" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + (isAb(it) ? '使用資料を開く ›' : '関連リンクを開く ›') + '</a>';
   }
   var ppl = splitPeople(it.people);
-  if (ppl.length) h += '<p class="people"><b>参加者（' + ppl.length + '名）</b>　' + esc(ppl.join('、')) + '</p>';
+  if (ppl.length && !isAb(it)) h += '<p class="people"><b>参加者（' + ppl.length + '名）</b>　' + esc(ppl.join('、')) + '</p>';
   if (it.memo) h += md(it.memo, ts, false);
   if (!(it.files || []).length && !it.link && !it.memo) h += '<p class="empty">資料はまだ登録されていません。</p>';
   h += '</article>';
   $view.innerHTML = h;
   document.getElementById('back').onclick = goBack;
+  document.getElementById('printBtn').onclick = function () { window.print(); };
   if (IS_ADMIN) {
     document.getElementById('editBtn').onclick = function () { go('edit', it.id); };
     var del = document.getElementById('delBtn');
@@ -1121,14 +1132,15 @@ function readB64(file) {
 function renderTrEdit() {
   if (!IS_ADMIN) { state.view = 'list'; return renderTrList(); }
   var it = state.id ? trCurrent() : null;
+  var AB = it ? isAb(it) : state.tab === 'ab';
   var keep = it ? (it.files || []).slice() : [];
   var picked = [];
   var h = '<div class="toolbar"><button class="ghost" id="cancel">‹ もどる</button><span class="grow"></span></div>' +
     '<form id="tf" class="doc" autocomplete="off">' +
-    '<div class="ftitle">' + (it ? '研修資料を編集' : '研修資料を追加') + '</div>' +
+    '<div class="ftitle">' + (AB ? '虐待防止の記録' : '研修資料') + (it ? 'を編集' : 'を追加') + '</div>' +
     '<label>タイトル（必須）</label><input type="text" name="title" placeholder="例：障害のある人との関わり方">' +
     '<div class="row2"><div><label>日付</label><input type="date" name="date"></div>' +
-    '<div><label>講師・主催</label><input type="text" name="lecturer" placeholder="例：上林康典様"></div></div>' +
+    '<div><label>' + (AB ? '研修名・担当' : '講師・主催') + '</label><input type="text" name="lecturer" placeholder="' + (AB ? '例：身体拘束防止研修／担当：井上' : '例：上林康典様') + '"></div></div>' +
     '<label>参加者（押して選ぶ）</label><div class="ptogs" id="ptogs"></div>' +
     '<input type="text" name="others" placeholder="名簿にない参加者（、で区切る）">' +
     '<label>資料のファイル（PDF・写真・Word・PowerPointなど。1つ25MBまで）</label>' +
@@ -1136,7 +1148,7 @@ function renderTrEdit() {
     '<label class="btn filebtn">ファイルを選ぶ<input type="file" id="tfile" multiple></label>' +
     '<p class="hint">選んだファイルはGoogleドライブに保存し、リンクを知っている人が見られる設定にします。お客様の個人情報が入った資料は登録しないでください。</p>' +
     '<label>関連リンク（任意）</label><input type="text" name="link" inputmode="url" placeholder="https://">' +
-    '<label>メモ（要点など。任意）</label><textarea name="memo" style="min-height:24vh"></textarea>' +
+    '<label>' + (AB ? '報告書の本文' : 'メモ（要点など。任意）') + '</label><textarea name="memo" style="min-height:' + (AB ? '40vh' : '24vh') + '"></textarea>' +
     '<div class="err" id="tferr"></div>' +
     '<div class="toolbar" style="margin-top:14px"><button type="submit" class="primary" id="tsave">保存</button></div>' +
     '</form>';
@@ -1198,7 +1210,7 @@ function renderTrEdit() {
       btn.textContent = '保存中…';
       return call('apiTrSave', [{
         id: it ? it.id : '', title: title, date: f.date.value, lecturer: f.lecturer.value.trim(),
-        link: link, memo: f.memo.value, files: keep.concat(uploaded), people: people
+        link: link, memo: f.memo.value, files: keep.concat(uploaded), people: people, kind: AB ? '虐待防止' : ''
       }]);
     }).then(function (id) {
       toast('保存しました');
@@ -1444,7 +1456,7 @@ function recordYears() {
 function recordRows(fy) {
   var rows = [];
   if (state.recKinds.tr) state.tr.forEach(function (it) {
-    if (fyOf(it.date) === fy) rows.push({ date: it.date, kind: '研修', title: it.title || '', lect: it.lecturer || '', people: splitPeople(it.people) });
+    if (fyOf(it.date) === fy) rows.push({ date: it.date, kind: '研修', title: (isAb(it) ? '【虐待防止】' : '') + (it.title || ''), lect: it.lecturer || '', people: splitPeople(it.people) });
   });
   if (state.recKinds.mtg) state.items.forEach(function (it) {
     if (fyOf(it.date) === fy) rows.push({ date: it.date, kind: '会議', title: (it.no ? '第' + it.no + '回　' : '') + showTitle(it.title), lect: '', people: splitPeople(participantsOf(it.body)) });
