@@ -579,8 +579,10 @@ function reEsc(s) { return s.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&'); }
 function highlightHtml(html, ts) {
   if (!ts || !ts.length) return html;
   var re = new RegExp('(' + ts.map(function (t) { return reEsc(esc(t)); }).join('|') + ')', 'gi');
-  return html.split(/(<[^>]+>)/).map(function (part) {
-    return part.charAt(0) === '<' ? part : part.replace(re, '<mark>$1</mark>');
+  /* タグと「&amp;」などの文字コードの中には印をつけない（つけると表示が崩れる） */
+  return html.split(/(<[^>]+>|&[#a-zA-Z0-9]+;)/).map(function (part) {
+    var c0 = part.charAt(0);
+    return (c0 === '<' || (c0 === '&' && part.charAt(part.length - 1) === ';')) ? part : part.replace(re, '<mark>$1</mark>');
   }).join('');
 }
 
